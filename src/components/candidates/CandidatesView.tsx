@@ -84,6 +84,8 @@ type ResumeFitScore = string | null;
 
 interface Candidate {
   id: number;
+  /** Candidate ID (CAND-00042): unique in the organization, never reused. */
+  candidate_code: string | null;
   resume_metadata_id?: number | null;
   /** Opaque id used in page URLs (e.g. /evaluation/{ref}) instead of `id`. */
   ref: string;
@@ -151,6 +153,16 @@ interface Job {
   summary?: string;
   responsibilities?: ResponsibilityOut[];
   skills?: SkillOut[];
+}
+
+/** True when the search text is (part of) this Candidate ID. "cand-3" and
+ *  "CAND-0003" find CAND-00003 as well as the exact text does. */
+function matchesCandidateCode(code: string | null, q: string): boolean {
+  if (!code || !q) return false;
+  if (code.toLowerCase().includes(q)) return true;
+  const typed = /^cand-?0*(\d+)$/.exec(q);
+  const own = /^CAND-0*(\d+)$/i.exec(code);
+  return !!typed && !!own && typed[1] === own[1];
 }
 
 // "Candidates" is the "All" tab; the rest are stage-specific
@@ -396,8 +408,12 @@ export default function CandidatesView({ jobId }: { jobId: string }) {
 
       // ── Search ────────────────────────────────────────────────────────────
       if (search) {
-        const q = search.toLowerCase();
-        if (!c.name.toLowerCase().includes(q) && !c.email.toLowerCase().includes(q))
+        const q = search.trim().toLowerCase();
+        if (
+          !c.name.toLowerCase().includes(q) &&
+          !c.email.toLowerCase().includes(q) &&
+          !matchesCandidateCode(c.candidate_code, q)
+        )
           return false;
       }
 
@@ -645,12 +661,13 @@ export default function CandidatesView({ jobId }: { jobId: string }) {
     // are signed and expire, while the page re-checks access and signs fresh ones.
     const reportLink = (c: Candidate) => `${window.location.origin}/evaluation/${c.ref}`;
     const headers = [
-      "Name", "Email", "Phone", "Role", "Location", "Stage",
+      "Candidate ID", "Name", "Email", "Phone", "Role", "Location", "Stage",
       "Interview Status", "Interview Date", "Score", "Trust Score",
       "AI Cheating Score", "Fit Score", "Resume Link", "Recording Link",
     ];
 
     const rows = candidates.map((c) => [
+      c.candidate_code || "",
       c.name,
       c.email,
       c.phone || "",
@@ -996,7 +1013,7 @@ export default function CandidatesView({ jobId }: { jobId: string }) {
           <SearchInput
             size="sm"
             shortcut="/"
-            placeholder="Search candidates…"
+            placeholder="Search name, email, ID…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onClear={() => setSearch("")}
@@ -1045,6 +1062,7 @@ export default function CandidatesView({ jobId }: { jobId: string }) {
                 {isCandidatesTab && <TableHead className="px-3 text-xs font-medium text-gray-600">PROMOTE</TableHead>}
                 {isCandidatesTab && <TableHead className="px-3 text-xs font-medium text-gray-600">INTERVIEW DATE</TableHead>}
 
+                <TableHead className="px-3 text-xs font-medium text-gray-600">CANDIDATE ID</TableHead>
                 <TableHead className="px-3 text-xs font-medium text-gray-600">NAME</TableHead>
                 <TableHead className="px-3 text-xs font-medium text-gray-600">SCORE</TableHead>
 
@@ -1183,6 +1201,11 @@ export default function CandidatesView({ jobId }: { jobId: string }) {
                           )}
                         </TableCell>
                       )}
+
+                      {/* Candidate ID */}
+                      <TableCell className="px-3 whitespace-nowrap font-mono text-xs text-gray-700">
+                        {c.candidate_code ?? <span className="text-gray-400">—</span>}
+                      </TableCell>
 
                       {/* Name */}
                       <TableCell className="px-3">
@@ -2019,6 +2042,11 @@ function CandidateGridCard({
             <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
               {c.name}
             </p>
+            {c.candidate_code && (
+              <p className="mt-0.5 font-mono text-[11px] text-gray-500 dark:text-gray-400">
+                {c.candidate_code}
+              </p>
+            )}
             {hasRealEmail(c.email) ? (
               <a
                 href={`mailto:${c.email}`}

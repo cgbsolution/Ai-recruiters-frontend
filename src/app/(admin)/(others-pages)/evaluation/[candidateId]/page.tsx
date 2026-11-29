@@ -123,6 +123,8 @@ interface EvaluationData {
   candidate: {
     id: number;
     ref: string;
+    /** Candidate ID (CAND-00042): unique in the organization, never reused. */
+    candidate_code?: string | null;
     name: string;
     email: string;
     phone: string;
@@ -734,6 +736,11 @@ export default function EvaluationPage({ params }: { params: Promise<{ candidate
             <h1 className="mt-2 truncate text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-white">
               {candidate.name}
             </h1>
+            {candidate.candidate_code && (
+              <p className="font-mono text-xs text-gray-500 dark:text-gray-400">
+                Candidate ID: {candidate.candidate_code}
+              </p>
+            )}
             <p className="text-sm font-semibold text-gray-600 dark:text-gray-300">
               {candidate.role || job?.title || "—"}
             </p>

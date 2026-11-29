@@ -34,6 +34,8 @@ type CandidateStatus = "Applied" | "Interview" | "Offered" | "Selected" | "Hired
 
 type Candidate = {
   id: number;
+  /** Candidate ID (CAND-00042): unique in the organization, never reused. */
+  candidate_code: string | null;
   name: string;
   role: string;
   email: string;
@@ -320,6 +322,9 @@ function CandidateCard({
             )}
             <div className="min-w-0">
               <h4 className="truncate text-sm font-semibold text-gray-900 dark:text-white">{c.name}</h4>
+              {c.candidate_code && (
+                <p className="font-mono text-[11px] text-gray-500 dark:text-gray-400">{c.candidate_code}</p>
+              )}
               {c.role && <p className="truncate text-xs text-gray-500 dark:text-gray-400">{c.role}</p>}
             </div>
           </div>
