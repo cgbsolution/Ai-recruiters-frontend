@@ -7,16 +7,11 @@ import {
   KeyboardSensor,
   MouseSensor,
   TouchSensor,
-  closestCenter,
-  closestCorners,
-  pointerWithin,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
   type Announcements,
-  type CollisionDetection,
-  type KeyboardCoordinateGetter,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
@@ -39,6 +34,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { boxKeyboardCoordinates, pointerFirst } from "./dnd";
 import {
   type Board,
   type Card,
@@ -75,7 +71,7 @@ function fitClass(score: number) {
   return "text-muted-foreground";
 }
 
-export default function Workboard() {
+export default function Workboard({ openRequest }: { openRequest?: { ref: string; n: number } | null }) {
   const [board, setBoard] = useState<Board | null>(null);
   const [cards, setCards] = useState<Card[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +84,10 @@ export default function Workboard() {
   const [activeRef, setActiveRef] = useState<string | null>(null);
   const [fit, setFit] = useState<Record<number, number> | null>(null);
   const [openRef, setOpenRef] = useState<string | null>(null);
+  // Another tab (Week plan, Output) asked for a position.
+  useEffect(() => {
+    if (openRequest) setOpenRef(openRequest.ref);
+  }, [openRequest]);
   const [confirm, setConfirm] = useState<{ card: Card; userId: number; message: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -346,7 +346,7 @@ export default function Workboard() {
 
   const mouse = useSensor(MouseSensor, { activationConstraint: { distance: 6 } });
   const touch = useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } });
-  const laneKeys = useSensor(KeyboardSensor, { coordinateGetter: laneKeyboardCoordinates });
+  const laneKeys = useSensor(KeyboardSensor, { coordinateGetter: boxKeyboardCoordinates });
   const columnKeys = useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates });
   const peopleSensors = useSensors(mouse, touch, laneKeys);
   const stageSensors = useSensors(mouse, touch, columnKeys);
@@ -673,74 +673,6 @@ export default function Workboard() {
     </div>
   );
 }
-
-// ── Collision ───────────────────────────────────────────────────────────────
-
-/** What a dragged card is over. The box under the pointer wins: lanes and
- *  columns can be very tall (a column of 200 cards), and measuring corners
- *  alone then picks a card in the long column over the empty one the pointer
- *  is in. A keyboard drag has no pointer, so the card's centre stands in.
- *
- *  In a stage column but between cards, the nearest card in that column wins,
- *  unless the point is below the last card, which means "put it at the end". */
-const pointerFirst: CollisionDetection = (args) => {
-  const r = args.collisionRect;
-  const point = args.pointerCoordinates ?? { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  const hits = pointerWithin({ ...args, pointerCoordinates: point });
-  if (hits.length === 0) return closestCorners(args);
-  const onCard = hits.find((h) => !isBox(h.id));
-  if (onCard) return [onCard];
-  const box = hits.find((h) => isBox(h.id))!;
-  const id = String(box.id);
-  if (!id.startsWith("col:")) return [box];
-  const list = `list:${id.slice(4)}`;
-  const inColumn = args.droppableContainers.filter((c) => c.data.current?.sortable?.containerId === list);
-  const below = inColumn.every((c) => {
-    const rect = args.droppableRects.get(c.id);
-    return !rect || point.y > rect.top + rect.height;
-  });
-  if (inColumn.length === 0 || below) return [box];
-  return closestCenter({ ...args, droppableContainers: inColumn });
-};
-
-function isBox(id: string | number) {
-  const s = String(id);
-  return s.startsWith("col:") || s.startsWith("lane:");
-}
-
-/** Arrow keys in the people view: jump to the nearest lane in that direction
- *  (the tray counts as a lane). Cards there are not sortable, so the sortable
- *  keyboard helper has nothing to work with. */
-const laneKeyboardCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
-  const dir = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[event.code];
-  const { collisionRect, droppableRects, droppableContainers } = context;
-  if (!dir || !collisionRect) return undefined;
-  event.preventDefault();
-  const cx = collisionRect.left + collisionRect.width / 2;
-  const cy = collisionRect.top + collisionRect.height / 2;
-  let best: { left: number; top: number; width: number; height: number } | null = null;
-  let bestDistance = Infinity;
-  for (const c of droppableContainers.getEnabled()) {
-    const r = droppableRects.get(c.id);
-    if (!r || !isBox(c.id)) continue;
-    // Nearest point of the box; the box we are in is skipped.
-    const dx = Math.min(Math.max(cx, r.left), r.left + r.width) - cx;
-    const dy = Math.min(Math.max(cy, r.top), r.top + r.height) - cy;
-    if (dx === 0 && dy === 0) continue;
-    if ((dir[0] && Math.sign(dx) !== dir[0]) || (dir[1] && Math.sign(dy) !== dir[1])) continue;
-    const distance = Math.hypot(dx, dy);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = r;
-    }
-  }
-  if (!best) return undefined;
-  // Put the card's centre near the top of that lane.
-  return {
-    x: best.left + best.width / 2 - collisionRect.width / 2,
-    y: best.top + Math.min(best.height / 2, 80) - collisionRect.height / 2,
-  };
-};
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
 

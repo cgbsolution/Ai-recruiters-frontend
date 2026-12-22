@@ -29,6 +29,7 @@ import {
   opsPatch,
   opsPost,
 } from "@/lib/ops";
+import { CandidatesSection, DailyHoursSection } from "./PositionWork";
 
 /** ISO (UTC) → value for <input type="datetime-local"> in the viewer's zone. */
 function toLocalInput(iso: string | null): string {
@@ -52,6 +53,12 @@ function describe(h: PositionDetail["history"][number], names: Map<number, strin
       return `${who(d.user_id)} released: ${String(d.reason ?? "")}`;
     case "ops.job.updated":
       return `Changed ${(Array.isArray(d.changed) ? d.changed : []).join(", ").replaceAll("_", " ")}`;
+    case "ops.plan.updated":
+      return `Plan for ${who(d.user_id)}, week of ${String(d.week ?? "")}: ${hours(Number(d.minutes_before) || 0)} → ${hours(Number(d.minutes_after) || 0)}`;
+    case "ops.plan.moved": {
+      const to = (d.to ?? {}) as Record<string, unknown>;
+      return `${hours(Number(d.minutes) || 0)} of planned time moved to ${who(to.user_id)}, ${String(to.work_date ?? "")}`;
+    }
     default:
       return h.action;
   }
@@ -83,7 +90,7 @@ export default function PositionDrawer({
   const canAllocate = board.me.can_allocate;
   const isAdmin = board.me.is_admin;
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (): Promise<PositionDetail | undefined> => {
     if (!jobRef) return;
     try {
       const d = await opsGet<PositionDetail>(`/jobs/${jobRef}`);
@@ -98,6 +105,7 @@ export default function PositionDrawer({
         fee: c.expected_fee != null ? String(c.expected_fee) : "",
         target: c.target != null ? String(c.target) : "",
       });
+      return d;
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -313,6 +321,8 @@ export default function PositionDrawer({
               </div>
             </section>
 
+            <DailyHoursSection jobRef={card.ref} />
+
             {/* Suggested owners */}
             {canAllocate && (
               <section className="space-y-3">
@@ -472,6 +482,14 @@ export default function PositionDrawer({
                 </Link>
               </Button>
             </section>
+
+            <CandidatesSection
+              jobRef={card.ref}
+              onSubmitted={() => {
+                // The card's "submitted this week" count changed: show it on the board too.
+                void reload().then((d) => d && onCard(d.card));
+              }}
+            />
 
             {/* Matches */}
             <section className="space-y-2">

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Building2, Pencil, Plus, Power, Trash2, UsersRound } from "lucide-react";
+import { Building2, History, Pencil, Plus, Power, Trash2, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
+  type BackfillResult,
   type Member,
   type OpsClient,
   type Switches,
@@ -66,7 +67,55 @@ export default function SetupTab({ switches, onSwitches }: { switches: Switches;
       </Card>
       <ClientsPanel />
       <TeamPanel />
+      <BackfillPanel />
     </div>
+  );
+}
+
+// ── Past work ───────────────────────────────────────────────────────────────
+
+function BackfillPanel() {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<BackfillResult | null>(null);
+
+  async function run() {
+    setBusy(true);
+    try {
+      const r = await opsPost<BackfillResult>("/backfill", {});
+      setResult(r);
+      const added = r.job_ops + r.sourced + r.submitted;
+      toast.success(added ? "Past work imported" : "Nothing new to import");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <History className="size-4 text-muted-foreground" /> Past work
+        </CardTitle>
+        <CardDescription>
+          Puts every job on the workboard and counts work done before the Control Center: candidates added (credited to whoever added
+          them) and the Talent Agent&apos;s approved submissions (credited to the agent). Jobs stay unassigned. Running it again only adds
+          what is missing.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center gap-3">
+        <Button variant="outline" onClick={() => void run()} disabled={busy}>
+          <History /> {busy ? "Importing…" : "Import past work"}
+        </Button>
+        {result && (
+          <p className="text-sm text-muted-foreground" role="status">
+            Added {result.job_ops} job{result.job_ops === 1 ? "" : "s"} to the board, {result.sourced} sourced and {result.submitted}{" "}
+            submitted.
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

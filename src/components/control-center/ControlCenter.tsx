@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Building2, KanbanSquare, LayoutGrid, Settings2 } from "lucide-react";
+import { BarChart3, Building2, CalendarRange, KanbanSquare, LayoutGrid, Settings2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,7 +9,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { type Switches, errorMessage, opsGet, setOpsOrg } from "@/lib/ops";
+import OutputTab from "./OutputTab";
 import SetupTab from "./SetupTab";
+import WeekPlan from "./WeekPlan";
 import Workboard from "./Workboard";
 
 const ORG_KEY = "ops_platform_org";
@@ -22,6 +24,8 @@ export default function ControlCenter() {
   const [switches, setSwitches] = useState<Switches | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState("board");
+  // A position to open on the workboard, asked for from another tab.
+  const [openRequest, setOpenRequest] = useState<{ ref: string; n: number } | null>(null);
 
   // Which organization: your own, or (platform admins) the one picked here.
   useEffect(() => {
@@ -70,6 +74,16 @@ export default function ControlCenter() {
 
   const isAdmin = !!switches?.me.is_admin;
   const boardOn = !!switches?.flags.ops_board;
+  const openPosition = (ref: string) => {
+    setOpenRequest((r) => ({ ref, n: (r?.n ?? 0) + 1 }));
+    setTab("board");
+  };
+  const off = (
+    <Alert>
+      <AlertTitle>The Control Center is switched off</AlertTitle>
+      <AlertDescription>{isAdmin ? "Switch the workboard on in Setup." : "Ask an admin to switch it on in Setup."}</AlertDescription>
+    </Alert>
+  );
 
   return (
     <div className="talent-ui space-y-6">
@@ -81,7 +95,7 @@ export default function ControlCenter() {
           <div className="min-w-0">
             <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Control Center</h1>
             <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-              Every open position, who owns it and what is due. Drag a position onto a person to assign it.
+              Every open position, who owns it, what is due, how the week is planned and what got done.
             </p>
           </div>
         </div>
@@ -123,6 +137,12 @@ export default function ControlCenter() {
               <TabsTrigger value="board" className="flex-none gap-2 px-3" disabled={!boardOn}>
                 <KanbanSquare className="size-4" /> Workboard
               </TabsTrigger>
+              <TabsTrigger value="plan" className="flex-none gap-2 px-3" disabled={!boardOn}>
+                <CalendarRange className="size-4" /> Week plan
+              </TabsTrigger>
+              <TabsTrigger value="output" className="flex-none gap-2 px-3" disabled={!boardOn}>
+                <BarChart3 className="size-4" /> Output
+              </TabsTrigger>
               {isAdmin && (
                 <TabsTrigger value="setup" className="flex-none gap-2 px-3">
                   <Settings2 className="size-4" /> Setup
@@ -131,17 +151,10 @@ export default function ControlCenter() {
             </TabsList>
           </div>
           <TabsContent value="board">
-            {boardOn ? (
-              <Workboard key={orgId ?? "own"} />
-            ) : (
-              <Alert>
-                <AlertTitle>The Control Center is switched off</AlertTitle>
-                <AlertDescription>
-                  {isAdmin ? "Switch the workboard on in Setup." : "Ask an admin to switch it on in Setup."}
-                </AlertDescription>
-              </Alert>
-            )}
+            {boardOn ? <Workboard key={orgId ?? "own"} openRequest={openRequest} /> : off}
           </TabsContent>
+          <TabsContent value="plan">{boardOn ? <WeekPlan key={orgId ?? "own"} onOpenPosition={openPosition} /> : off}</TabsContent>
+          <TabsContent value="output">{boardOn ? <OutputTab key={orgId ?? "own"} onOpenPosition={openPosition} /> : off}</TabsContent>
           {isAdmin && (
             <TabsContent value="setup">
               <SetupTab key={orgId ?? "own"} switches={switches} onSwitches={setSwitches} />

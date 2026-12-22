@@ -228,6 +228,199 @@ export interface Switches {
   me: Me;
 }
 
+export interface BackfillResult {
+  organizations: number;
+  job_ops: number;
+  sourced: number;
+  submitted: number;
+}
+
+// ── Candidates and the submitted step ───────────────────────────────────────
+
+export interface PositionCandidate {
+  ref: string;
+  code: string | null;
+  name: string;
+  stage: string | null;
+  status: string | null;
+  added_at: string | null;
+  submitted: { at: string; by: string | null } | null;
+}
+
+export interface PositionCandidates {
+  can_mark_submitted: boolean;
+  candidates: PositionCandidate[];
+}
+
+export interface SubmittedResult {
+  ref: string;
+  recorded: boolean;
+  submitted: { at: string; by: string | null } | null;
+  submitted_this_week: number;
+}
+
+// ── Week plan ───────────────────────────────────────────────────────────────
+
+export const ACTIVITIES = ["sourcing", "screening", "submission", "follow_up"] as const;
+export type Activity = (typeof ACTIVITIES)[number];
+export const ACTIVITY_LABELS: Record<Activity, string> = {
+  sourcing: "Sourcing",
+  screening: "Screening",
+  submission: "Submission",
+  follow_up: "Follow-up",
+};
+
+export interface PlanBlock {
+  id: number;
+  assignment_id: number;
+  user_id: number;
+  job_ref: string;
+  title: string;
+  client: string | null;
+  role: "owner" | "support";
+  work_date: string;
+  minutes: number;
+  activity: Activity;
+  note: string | null;
+  can_edit: boolean;
+}
+
+export interface PlanAssignment {
+  assignment_id: number;
+  job_ref: string;
+  title: string;
+  client: string | null;
+  role: "owner" | "support";
+  can_edit: boolean;
+}
+
+export interface PlanDay {
+  date: string;
+  available_minutes: number;
+  planned_minutes: number;
+  on_leave: boolean;
+}
+
+export interface PlanPerson {
+  user_id: number;
+  name: string;
+  weekly_minutes: number;
+  available_minutes: number;
+  planned_minutes: number;
+  over_capacity: boolean;
+  is_allocatable: boolean;
+  leave_days: string[];
+  days: PlanDay[];
+  assignments: PlanAssignment[];
+}
+
+export interface WeekPlan {
+  week: { start: string; end: string };
+  today: string;
+  days: string[];
+  activities: Activity[];
+  people: PlanPerson[];
+  blocks: PlanBlock[];
+  me: Me;
+}
+
+// ── Output ──────────────────────────────────────────────────────────────────
+
+export const WORK_KINDS = ["sourced", "screened", "submitted", "client_interview", "offered", "joined", "rejected"] as const;
+export type WorkKind = (typeof WORK_KINDS)[number];
+export const KIND_LABELS: Record<WorkKind, string> = {
+  sourced: "Sourced",
+  screened: "Screened",
+  submitted: "Submitted",
+  client_interview: "Client interviews",
+  offered: "Offers",
+  joined: "Joined",
+  rejected: "Rejected",
+};
+
+export interface OutputRow {
+  key: string;
+  label: string;
+  line: "person" | "agent" | "none" | "client" | "job";
+  user_id?: number;
+  client_id?: number | null;
+  job_ref?: string;
+  stage?: Stage | null;
+  counts: Record<WorkKind, number>;
+  target: number | null;
+  submission_to_interview: number | null;
+  interview_to_offer: number | null;
+  positions: number;
+  planned_minutes: number;
+  capacity_minutes: number | null;
+}
+
+export interface Measure {
+  key: string;
+  label: string;
+  definition: string;
+  value: number | null;
+  unit: "count" | "ratio" | "hours";
+  count?: number;
+  target?: number;
+  numerator?: number;
+  denominator?: number;
+  overdue?: number;
+}
+
+export interface AttentionItem {
+  ref: string;
+  title: string;
+  client: { id: number; name: string } | null;
+  owner: Person | null;
+  stage: Stage;
+  due_at: string | null;
+  submitted_this_week: number;
+  target: number | null;
+  reasons: ("no_owner" | "overdue" | "due_soon" | "below_target")[];
+}
+
+export interface Output {
+  range: { from: string; to: string; time_zone: string; from_utc: string; to_utc: string };
+  group: "user" | "client" | "job";
+  scope: "all" | "me";
+  kinds: WorkKind[];
+  rows: OutputRow[];
+  totals: Record<WorkKind, number> & { target: number; planned_minutes: number; capacity_minutes: number | null };
+  people_totals: Record<WorkKind, number>;
+  measures: Measure[];
+  attention: AttentionItem[];
+  attention_total: number;
+  generated_at: string;
+}
+
+// ── Dates (local calendar days as YYYY-MM-DD) ───────────────────────────────
+
+export function isoDay(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+export function parseDay(day: string): Date {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function addDays(day: string, n: number): string {
+  const d = parseDay(day);
+  d.setDate(d.getDate() + n);
+  return isoDay(d);
+}
+
+export function mondayOf(day: string): string {
+  const d = parseDay(day);
+  return addDays(day, -((d.getDay() + 6) % 7));
+}
+
+export function dayLabel(day: string, opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric" }): string {
+  return parseDay(day).toLocaleDateString(undefined, opts);
+}
+
 // ── Formatting ──────────────────────────────────────────────────────────────
 
 export function hours(minutes: number): string {
