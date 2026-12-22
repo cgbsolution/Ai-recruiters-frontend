@@ -178,6 +178,12 @@ export default function SignInForm() {
             Sign Up
           </Link>
         </p>
+        <p className="text-sm text-center text-gray-500 dark:text-gray-400 mt-2">
+          Applied for a job?{" "}
+          <Link href="/candidate/signin" className="text-brand-500 hover:text-brand-600 font-medium">
+            Candidate sign in
+          </Link>
+        </p>
       </div>
 
       <ForgotPasswordModal

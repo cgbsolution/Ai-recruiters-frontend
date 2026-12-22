@@ -172,6 +172,14 @@ export default function SignUpForm() {
           {error && (
             <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-4 py-3">
               <p className="text-red-600 dark:text-red-400 text-sm">{error}</p>
+              {/candidate sign-in/i.test(error) && (
+                <Link
+                  href="/candidate/signin"
+                  className="mt-2 inline-block text-sm font-semibold text-brand-500 hover:text-brand-600"
+                >
+                  Go to candidate sign in →
+                </Link>
+              )}
             </div>
           )}
 
@@ -194,6 +202,12 @@ export default function SignUpForm() {
           Already have an account?{" "}
           <Link href="/signin" className="text-brand-500 hover:text-brand-600 font-medium">
             Sign In
+          </Link>
+        </p>
+        <p className="text-sm text-center text-gray-500 dark:text-gray-400 mt-2">
+          Applied for a job?{" "}
+          <Link href="/candidate/signin" className="text-brand-500 hover:text-brand-600 font-medium">
+            Candidate sign in
           </Link>
         </p>
       </div>

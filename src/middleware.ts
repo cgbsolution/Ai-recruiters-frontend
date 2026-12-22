@@ -32,6 +32,9 @@ const PUBLIC_PATHS = [
   // Talent Agent candidate pages (refresh, invite, interview, my data): the
   // emailed magic link is the credential.
   "/t",
+  // Candidate portal: candidates sign in with an emailed code and hold their
+  // own session (lib/candidatePortal.ts), never the recruiter cookie.
+  "/candidate",
 ];
 
 const AUTH_PAGES = ["/signin", "/signup"];
