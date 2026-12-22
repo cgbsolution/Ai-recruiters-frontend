@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   LayoutDashboard,
+  LayoutGrid,
   Briefcase,
   Users,
   CalendarDays,
@@ -59,6 +60,7 @@ const AppSidebar: React.FC = () => {
     () =>
       [
         { icon: LayoutDashboard, name: "Dashboard", path: "/", tourKey: "nav-dashboard" },
+        { icon: LayoutGrid, name: "Control Center", path: "/control-center", tourKey: "nav-control-center" },
         { icon: Briefcase, name: "Job Openings", path: "/job-openings", tourKey: "nav-job-openings" },
         { icon: Users, name: "Candidates", path: "/candidates", tourKey: "nav-candidates" },
         { icon: CalendarDays, name: "Calendar", path: "/calendar", tourKey: "nav-calendar" },

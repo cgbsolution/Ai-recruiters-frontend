@@ -6,10 +6,24 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public detail: string,
+    /** The parsed error body, for endpoints that return structured details
+     *  (e.g. /ops answers 409 with {"detail": {"code", "message", "card"}}). */
+    public body?: unknown,
   ) {
     super(detail);
     this.name = "ApiError";
   }
+}
+
+/** A structured `detail` ({"code", "message", ...}) shows its message; a
+ *  plain string detail is passed through unchanged. */
+function detailText(detail: unknown, fallback: string): string {
+  if (typeof detail === "string") return detail;
+  if (detail && typeof detail === "object" && !Array.isArray(detail)) {
+    const message = (detail as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+  }
+  return (detail as string) || fallback;
 }
 
 interface ApiOptions extends Omit<RequestInit, "signal"> {
@@ -101,7 +115,7 @@ export async function api<T = unknown>(path: string, options: ApiOptions = {}): 
         }
       }
       const body = await res.json().catch(() => ({ detail: res.statusText }));
-      throw new ApiError(res.status, body.detail || res.statusText);
+      throw new ApiError(res.status, detailText(body.detail, res.statusText), body);
     }
 
     const text = await res.text();
