@@ -5,9 +5,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import {
   Users,
   Mail,
@@ -22,10 +24,14 @@ import {
   UserCheck,
   ArrowRight,
   Sparkles,
+  Database,
+  FileText,
+  Plus,
+  Search,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, mediaUrl } from "@/lib/api";
+import { api, apiPost, mediaUrl, ApiError } from "@/lib/api";
 import { notifySuccess, notifyError } from "@/lib/notify";
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -59,10 +65,29 @@ type JobItem = {
   status: string;
 };
 
-type FilterTab = "All Candidates" | CandidateStatus;
+/** A resume in the database that isn't on any job yet (GET /resume-database/not-on-a-job). */
+type PoolProfile = {
+  id: number;
+  name: string | null;
+  email: string;
+  phone: string | null;
+  designation: string | null;
+  company: string | null;
+  experience_years: number | null;
+  location: string | null;
+  skills: string[];
+  resume_file_url: string | null;
+  added_at: string | null;
+};
+
+const POOL_TAB = "Resume database";
+const POOL_PAGE = 30;
+
+type FilterTab = "All Candidates" | typeof POOL_TAB | CandidateStatus;
 
 const TABS: FilterTab[] = [
   "All Candidates",
+  POOL_TAB,
   "Applied",
   "Interview",
   "Offered",
@@ -398,6 +423,112 @@ function CandidateCard({
   );
 }
 
+// ── ProfileCard: a resume in the database, not on a job yet ────────────────
+
+const realEmail = (e?: string | null) => !!e && !/@(resume|pending)\.local$/i.test(e);
+
+function ProfileCard({ p, onAdd }: { p: PoolProfile; onAdd: (p: PoolProfile) => void }) {
+  const name = p.name || "Unnamed resume";
+  const resumeHref = mediaUrl(p.resume_file_url) ?? null;
+  return (
+    <div className="group/card relative flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-white/10 dark:bg-gray-900/40">
+      <div className="h-1 w-full bg-gradient-to-r from-gray-300 to-gray-400 dark:from-white/20 dark:to-white/30" />
+      <div className="flex flex-1 flex-col gap-4 p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div
+              className={cn(
+                "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-semibold text-white shadow-sm ring-2 ring-white dark:ring-gray-900",
+                AVATAR_PALETTE[p.id % AVATAR_PALETTE.length],
+              )}
+            >
+              {getInitials(name)}
+            </div>
+            <div className="min-w-0">
+              <h4 className="truncate text-sm font-semibold text-gray-900 dark:text-white">{name}</h4>
+              {(p.designation || p.company) && (
+                <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                  {[p.designation, p.company].filter(Boolean).join(" · ")}
+                </p>
+              )}
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gray-50 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600 ring-1 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-white/10">
+            <Database className="h-3 w-3" /> Resume database
+          </span>
+        </div>
+
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-500 ring-1 ring-gray-100 dark:bg-white/5 dark:text-gray-400 dark:ring-white/10">
+            <Briefcase className="h-3 w-3 shrink-0" />
+            Not on a job yet
+          </span>
+        </div>
+
+        <div className="space-y-1.5 text-[13px] text-gray-600 dark:text-gray-300">
+          {realEmail(p.email) && (
+            <div className="flex items-center gap-2">
+              <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+              <span className="truncate">{p.email}</span>
+            </div>
+          )}
+          {p.phone && (
+            <div className="flex items-center gap-2">
+              <Phone className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+              <span className="truncate">{p.phone}</span>
+            </div>
+          )}
+          {p.location && (
+            <div className="flex items-center gap-2">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+              <span className="truncate">{p.location}</span>
+            </div>
+          )}
+          {p.added_at && (
+            <div className="flex items-center gap-2">
+              <CalendarDays className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+              <span>
+                In database since {formatDate(p.added_at)}
+                {p.experience_years != null ? ` · ${p.experience_years} yrs exp.` : ""}
+              </span>
+            </div>
+          )}
+          {p.skills.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-1">
+              {p.skills.slice(0, 5).map((sk) => (
+                <span key={sk} className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-600 dark:bg-white/10 dark:text-gray-300">
+                  {sk}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-auto grid grid-cols-[1fr_auto] gap-2">
+          <Button
+            size="sm"
+            onClick={() => onAdd(p)}
+            className="h-9 gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-sm hover:from-indigo-600 hover:to-purple-600"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add to a job
+          </Button>
+          {resumeHref ? (
+            <Button asChild size="sm" variant="outline" className="h-9 gap-1.5 rounded-xl">
+              <a href={resumeHref} target="_blank" rel="noreferrer" aria-label={`Resume of ${name}`}>
+                <FileText className="h-3.5 w-3.5" /> Resume
+              </a>
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" disabled className="h-9 gap-1.5 rounded-xl">
+              <FileText className="h-3.5 w-3.5" /> Resume
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Main component ──────────────────────────────────────────────────────────
 
 const CandidateCards = () => {
@@ -413,30 +544,122 @@ const CandidateCards = () => {
   const [hireLoading, setHireLoading] = useState(false);
   const [jobsLoading, setJobsLoading] = useState(false);
 
+  // Resume database: everyone not on a job yet (only if the org has the resume database)
+  const [poolAllowed, setPoolAllowed] = useState(false);
+  const [pool, setPool] = useState<PoolProfile[]>([]);
+  const [poolTotal, setPoolTotal] = useState(0); // matching the search
+  const [poolCount, setPoolCount] = useState(0); // all of them
+  const [poolPage, setPoolPage] = useState(1);
+  const [poolLoading, setPoolLoading] = useState(false);
+  const [poolSearch, setPoolSearch] = useState("");
+
+  // Add a profile to a job
+  const [adding, setAdding] = useState<PoolProfile | null>(null);
+  const [addJobId, setAddJobId] = useState<number | null>(null);
+  const [addJobQuery, setAddJobQuery] = useState("");
+  const [addBusy, setAddBusy] = useState(false);
+
   // Always fetch the full list so we can render accurate counts on the tabs
-  useEffect(() => {
-    let cancelled = false;
-    const fetchCandidates = async () => {
-      setLoading(true);
-      try {
-        const data = await api<Candidate[]>("/candidates/");
-        if (!cancelled) setAllCandidates(data);
-      } catch (err) {
-        if (!cancelled) console.error("Error fetching candidates:", err);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    fetchCandidates();
-    return () => {
-      cancelled = true;
-    };
+  const reloadCandidates = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
+    try {
+      setAllCandidates(await api<Candidate[]>("/candidates/"));
+    } catch (err) {
+      console.error("Error fetching candidates:", err);
+    } finally {
+      if (!quiet) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void reloadCandidates();
+    api<{ allowed: boolean }>("/resume-database/permissions")
+      .then((r) => setPoolAllowed(!!r.allowed))
+      .catch(() => setPoolAllowed(false));
+  }, [reloadCandidates]);
+
+  const loadPool = useCallback(async (page: number, search: string) => {
+    setPoolLoading(true);
+    try {
+      const qs = new URLSearchParams({ page: String(page), page_size: String(POOL_PAGE) });
+      if (search.trim()) qs.set("search", search.trim());
+      const r = await api<{ items: PoolProfile[]; total: number }>(`/resume-database/not-on-a-job?${qs}`);
+      setPool((prev) => (page === 1 ? r.items : [...prev, ...r.items.filter((i) => !prev.some((x) => x.id === i.id))]));
+      setPoolTotal(r.total);
+      if (!search.trim()) setPoolCount(r.total);
+      setPoolPage(page);
+    } catch {
+      // No access or a failure: the page still works without the resume database.
+    } finally {
+      setPoolLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!poolAllowed) return;
+    const t = setTimeout(() => void loadPool(1, poolSearch), poolSearch ? 300 : 0);
+    return () => clearTimeout(t);
+  }, [poolAllowed, poolSearch, loadPool]);
+
+  const chooseFilter = (tab: FilterTab) => {
+    setFilter(tab);
+    if (tab !== POOL_TAB && poolSearch) setPoolSearch("");
+  };
+
+  const openAdd = useCallback(async (p: PoolProfile) => {
+    setAdding(p);
+    setAddJobId(null);
+    setAddJobQuery("");
+    if (jobs.length === 0) {
+      setJobsLoading(true);
+      try {
+        setJobs(await api<JobItem[]>("/jobs/"));
+      } catch {
+        notifyError("Failed to load jobs");
+      } finally {
+        setJobsLoading(false);
+      }
+    }
+  }, [jobs.length]);
+
+  const confirmAdd = useCallback(async () => {
+    if (!adding || !addJobId) return;
+    const job = jobs.find((j) => j.id === addJobId);
+    setAddBusy(true);
+    try {
+      const r = await apiPost<{ added: number; details?: { reason?: string }[] }>(
+        `/jobs/${addJobId}/add-matched-candidates`,
+        { candidate_emails: [adding.email] },
+      );
+      if (r.added > 0) {
+        notifySuccess(`${adding.name || "Profile"} added to ${job?.title ?? "the job"}`);
+        setPool((prev) => prev.filter((x) => x.id !== adding.id));
+        setPoolTotal((n) => Math.max(0, n - 1));
+        setPoolCount((n) => Math.max(0, n - 1));
+        setAdding(null);
+        void reloadCandidates(true);
+      } else {
+        notifyError(`Not added: ${r.details?.[0]?.reason ?? "already on that job"}`);
+      }
+    } catch (err) {
+      notifyError(err instanceof ApiError ? err.detail : "Failed to add to the job");
+    } finally {
+      setAddBusy(false);
+    }
+  }, [adding, addJobId, jobs, reloadCandidates]);
+
+  const openJobs = useMemo(() => {
+    const q = addJobQuery.trim().toLowerCase();
+    return jobs
+      .filter((j) => (j.status || "").toLowerCase() === "open")
+      .filter((j) => !q || `${j.title} ${j.department ?? ""}`.toLowerCase().includes(q));
+  }, [jobs, addJobQuery]);
 
   // Counts per status
   const counts = useMemo(() => {
     const base: Record<FilterTab, number> = {
-      "All Candidates": allCandidates.length,
+      "All Candidates": allCandidates.length + (poolAllowed ? poolCount : 0),
+      [POOL_TAB]: poolCount,
       Applied: 0,
       Interview: 0,
       Offered: 0,
@@ -448,16 +671,19 @@ const CandidateCards = () => {
       if (c.status in base) base[c.status as FilterTab] += 1;
     }
     return base;
-  }, [allCandidates]);
+  }, [allCandidates, poolAllowed, poolCount]);
 
   // Filtered list
   const candidates = useMemo(
     () =>
       filter === "All Candidates"
         ? allCandidates
-        : allCandidates.filter((c) => c.status === filter),
+        : filter === POOL_TAB
+          ? []
+          : allCandidates.filter((c) => c.status === filter),
     [allCandidates, filter],
   );
+  const showPool = poolAllowed && (filter === POOL_TAB || (filter === "All Candidates" && poolCount > 0));
 
   const handleStatusChange = useCallback(
     async (candidateId: number, newStatus: CandidateStatus) => {
@@ -585,7 +811,9 @@ const CandidateCards = () => {
             </span>
             <h1 className="mt-1 text-xl font-bold text-gray-900 sm:text-2xl dark:text-white">Candidates</h1>
             <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-              Track every applicant across the hiring funnel — from application through offer and hire.
+              {poolAllowed
+                ? "Everyone in your database: people on a job, from application through offer and hire, and every resume not on a job yet."
+                : "Track every applicant across the hiring funnel — from application through offer and hire."}
             </p>
           </div>
         </div>
@@ -600,7 +828,7 @@ const CandidateCards = () => {
           iconWrap="bg-indigo-50 text-indigo-500 ring-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-500/20"
           topBar="bg-gradient-to-r from-indigo-400 to-indigo-500"
           active={filter === "All Candidates"}
-          onClick={() => setFilter("All Candidates")}
+          onClick={() => chooseFilter("All Candidates")}
         />
         <StatTile
           label="In Interview"
@@ -609,7 +837,7 @@ const CandidateCards = () => {
           iconWrap="bg-sky-50 text-sky-500 ring-sky-100 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/20"
           topBar="bg-gradient-to-r from-sky-400 to-cyan-500"
           active={filter === "Interview"}
-          onClick={() => setFilter("Interview")}
+          onClick={() => chooseFilter("Interview")}
         />
         <StatTile
           label="Offered"
@@ -618,7 +846,7 @@ const CandidateCards = () => {
           iconWrap="bg-amber-50 text-amber-500 ring-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/20"
           topBar="bg-gradient-to-r from-amber-400 to-orange-500"
           active={filter === "Offered"}
-          onClick={() => setFilter("Offered")}
+          onClick={() => chooseFilter("Offered")}
         />
         <StatTile
           label="Hired"
@@ -627,7 +855,7 @@ const CandidateCards = () => {
           iconWrap="bg-emerald-50 text-emerald-500 ring-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/20"
           topBar="bg-gradient-to-r from-emerald-400 to-green-500"
           active={filter === "Hired"}
-          onClick={() => setFilter("Hired")}
+          onClick={() => chooseFilter("Hired")}
         />
         <StatTile
           label="Rejected"
@@ -636,20 +864,20 @@ const CandidateCards = () => {
           iconWrap="bg-rose-50 text-rose-500 ring-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/20"
           topBar="bg-gradient-to-r from-rose-400 to-red-500"
           active={filter === "Rejected"}
-          onClick={() => setFilter("Rejected")}
+          onClick={() => chooseFilter("Rejected")}
         />
       </div>
 
       {/* ── Pill tabs (with counts) ─────────────────────────────────────── */}
       <div className="flex flex-wrap items-center gap-2 overflow-x-auto pb-0.5">
-        {TABS.map((tab) => {
+        {TABS.filter((tab) => tab !== POOL_TAB || poolAllowed).map((tab) => {
           const isActive = filter === tab;
           const count = counts[tab];
           return (
             <button
               key={tab}
               type="button"
-              onClick={() => setFilter(tab)}
+              onClick={() => chooseFilter(tab)}
               className={cn(
                 "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-all",
                 isActive
@@ -698,7 +926,7 @@ const CandidateCards = () => {
             </div>
           ))}
         </div>
-      ) : candidates.length === 0 ? (
+      ) : filter === POOL_TAB || (candidates.length === 0 && showPool) ? null : candidates.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-gray-200 bg-white py-16 text-center dark:border-white/10 dark:bg-gray-900/40">
           <Users className="mx-auto mb-3 h-10 w-10 text-gray-300" />
           <p className="text-base font-medium text-gray-600 dark:text-gray-300">No candidates found</p>
@@ -715,6 +943,119 @@ const CandidateCards = () => {
           ))}
         </div>
       )}
+
+      {/* ── Resume database: every resume not on a job yet ──────────────── */}
+      {!loading && showPool && (
+        <section aria-label="Resume database, not on a job yet" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-white">
+                <Database className="h-4 w-4 text-gray-400" /> In the resume database, not on a job yet
+              </h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {poolSearch.trim()
+                  ? `${poolTotal.toLocaleString()} matching "${poolSearch.trim()}"`
+                  : `${poolCount.toLocaleString()} ${poolCount === 1 ? "person" : "people"}. Add someone to a job to start their pipeline.`}
+              </p>
+            </div>
+            {filter === POOL_TAB && (
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <Input
+                  value={poolSearch}
+                  onChange={(e) => setPoolSearch(e.target.value)}
+                  placeholder="Search name, email, skill, location"
+                  aria-label="Search the resume database"
+                  className="pl-9"
+                />
+              </div>
+            )}
+          </div>
+          {pool.length === 0 && !poolLoading ? (
+            <div className="rounded-2xl border border-dashed border-gray-200 bg-white py-12 text-center text-sm text-gray-500 dark:border-white/10 dark:bg-gray-900/40">
+              {poolSearch.trim() ? "No one matches that search." : "Every resume in the database is on a job."}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {pool.map((p) => (
+                <ProfileCard key={p.id} p={p} onAdd={openAdd} />
+              ))}
+            </div>
+          )}
+          {pool.length < poolTotal && (
+            <div className="flex justify-center">
+              <Button variant="outline" disabled={poolLoading} onClick={() => void loadPool(poolPage + 1, poolSearch)} className="rounded-xl">
+                {poolLoading ? "Loading…" : `Show more (${(poolTotal - pool.length).toLocaleString()} left)`}
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ── Add a resume to a job ───────────────────────────────────────── */}
+      <Dialog open={!!adding} onOpenChange={(o) => !o && setAdding(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Plus className="h-4 w-4 text-indigo-500" /> Add to a job
+            </DialogTitle>
+            <DialogDescription>
+              {adding?.name || "This profile"} becomes a candidate on the job you pick, with their resume.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            value={addJobQuery}
+            onChange={(e) => setAddJobQuery(e.target.value)}
+            placeholder="Find an open job"
+            aria-label="Find an open job"
+          />
+          {jobsLoading ? (
+            <div className="space-y-2">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full rounded-xl" />
+              ))}
+            </div>
+          ) : openJobs.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-gray-200 py-6 text-center text-sm text-gray-400 dark:border-white/10">
+              No open jobs{addJobQuery.trim() ? " match" : ""}
+            </div>
+          ) : (
+            <div className="max-h-64 space-y-2 overflow-y-auto" role="listbox" aria-label="Open jobs">
+              {openJobs.map((job) => {
+                const selected = addJobId === job.id;
+                return (
+                  <button
+                    key={job.id}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => setAddJobId(job.id)}
+                    className={cn(
+                      "w-full rounded-xl border p-3 text-left transition-colors",
+                      selected
+                        ? "border-indigo-300 bg-indigo-50/60 ring-1 ring-indigo-200 dark:border-indigo-500/40 dark:bg-indigo-500/10"
+                        : "border-gray-200 hover:border-gray-300 hover:bg-gray-50 dark:border-white/10 dark:hover:bg-white/5",
+                    )}
+                  >
+                    <p className={cn("text-sm font-medium", selected ? "text-indigo-700 dark:text-indigo-300" : "text-gray-900 dark:text-white")}>
+                      {job.title}
+                    </p>
+                    {job.department && <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{job.department}</p>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div className="mt-2 flex justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={() => setAdding(null)} className="rounded-xl">
+              Cancel
+            </Button>
+            <Button size="sm" disabled={!addJobId || addBusy} onClick={() => void confirmAdd()} className="rounded-xl">
+              {addBusy ? "Adding…" : "Add to job"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* ── Hire Job Picker Modal ───────────────────────────────────────── */}
       <Dialog open={hireModalOpen} onOpenChange={setHireModalOpen}>

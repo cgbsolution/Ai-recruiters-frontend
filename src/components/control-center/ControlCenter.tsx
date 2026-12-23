@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { BarChart3, Building2, CalendarRange, KanbanSquare, LayoutGrid, Settings2 } from "lucide-react";
+import { BarChart3, Building2, CalendarRange, Gauge, KanbanSquare, LayoutGrid, Settings2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { type Switches, errorMessage, opsGet, setOpsOrg } from "@/lib/ops";
+import Dashboard from "./Dashboard";
 import OutputTab from "./OutputTab";
 import SetupTab from "./SetupTab";
 import WeekPlan from "./WeekPlan";
@@ -23,7 +24,7 @@ export default function ControlCenter() {
   const [orgId, setOrgId] = useState<number | null>(null);
   const [switches, setSwitches] = useState<Switches | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState("board");
+  const [tab, setTab] = useState("dashboard");
   // A position to open on the workboard, asked for from another tab.
   const [openRequest, setOpenRequest] = useState<{ ref: string; n: number } | null>(null);
 
@@ -134,6 +135,9 @@ export default function ControlCenter() {
         <Tabs value={boardOn || !isAdmin ? tab : "setup"} onValueChange={setTab} className="gap-4">
           <div className="-mx-1 overflow-x-auto px-1 pb-1">
             <TabsList className="h-10 w-max">
+              <TabsTrigger value="dashboard" className="flex-none gap-2 px-3" disabled={!boardOn}>
+                <Gauge className="size-4" /> Dashboard
+              </TabsTrigger>
               <TabsTrigger value="board" className="flex-none gap-2 px-3" disabled={!boardOn}>
                 <KanbanSquare className="size-4" /> Workboard
               </TabsTrigger>
@@ -150,6 +154,9 @@ export default function ControlCenter() {
               )}
             </TabsList>
           </div>
+          <TabsContent value="dashboard">
+            {boardOn ? <Dashboard key={orgId ?? "own"} onOpenPosition={openPosition} onShowOutput={() => setTab("output")} /> : off}
+          </TabsContent>
           <TabsContent value="board">
             {boardOn ? <Workboard key={orgId ?? "own"} openRequest={openRequest} /> : off}
           </TabsContent>

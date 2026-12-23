@@ -11,6 +11,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,6 +34,7 @@ import {
 } from "@/components/ui/pagination";
 import {
   CalendarDays,
+  Check,
   ChevronDown,
   ChevronRight,
   Database,
@@ -167,6 +170,65 @@ function matchesCandidateCode(code: string | null, q: string): boolean {
 
 // "Candidates" is the "All" tab; the rest are stage-specific
 const STAGES = ["Candidates", "AI Round", "Panel Round", "Offer-Made", "Rejected"];
+// The hiring phases in order; "Rejected" is an outcome, not a phase.
+const PHASES = ["Candidates", "AI Round", "Panel Round", "Offer-Made"];
+const stageLabel = (s: string | null | undefined) => (s === "Offer-Made" ? "Offer Made" : s || "Candidates");
+const STAGE_DOT: Record<string, string> = {
+  Candidates: "bg-gray-400",
+  "AI Round": "bg-sky-500",
+  "Panel Round": "bg-amber-500",
+  "Offer-Made": "bg-emerald-500",
+  Rejected: "bg-rose-500",
+};
+
+/** The candidate's current stage, phase by phase; pick another to move them. */
+function StageMenu({ stage, onMove, name }: { stage: string | null; onMove: (stage: string) => void; name: string }) {
+  const current = stage || "Candidates";
+  const phase = PHASES.indexOf(current);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-7 gap-1.5 whitespace-nowrap"
+          aria-label={`Stage of ${name}: ${stageLabel(current)}. Change stage`}
+        >
+          <span className={cn("h-2 w-2 shrink-0 rounded-full", STAGE_DOT[current] ?? "bg-gray-400")} />
+          {stageLabel(current)}
+          {phase >= 0 && (
+            <span className="text-[10px] font-normal tabular-nums text-gray-400">
+              {phase + 1}/{PHASES.length}
+            </span>
+          )}
+          <ChevronDown className="h-3 w-3" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-52">
+        <DropdownMenuLabel className="text-xs font-medium text-gray-500">Move to stage</DropdownMenuLabel>
+        {PHASES.map((s, i) => (
+          <DropdownMenuItem key={s} disabled={s === current} onClick={() => onMove(s)}>
+            <span className="w-3 text-xs tabular-nums text-gray-400">{i + 1}</span>
+            <span className={cn("h-2 w-2 shrink-0 rounded-full", STAGE_DOT[s])} />
+            {stageLabel(s)}
+            {s === current && <Check className="ml-auto h-3.5 w-3.5" />}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          disabled={current === "Rejected"}
+          onClick={() => onMove("Rejected")}
+          className="text-rose-600 focus:text-rose-600"
+        >
+          <span className="w-3" />
+          <span className={cn("h-2 w-2 shrink-0 rounded-full", STAGE_DOT.Rejected)} />
+          Rejected
+          {current === "Rejected" && <Check className="ml-auto h-3.5 w-3.5" />}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 const PAGE_SIZE = 20;
 
 const STATUS_COLORS: Record<string, string> = {
@@ -723,13 +785,8 @@ export default function CandidatesView({ jobId }: { jobId: string }) {
     }
   }, [jobId, job]);
 
-  // ── Stage move options — any stage except the current one. "Candidates" is
-  //    included so a candidate can be moved BACK to the initial stage (e.g. a
-  //    retaken candidate, or correcting a mistaken promotion). ────────────────
-  const getPromoteOptions = (currentStage: string) =>
-    ["Candidates", "AI Round", "Panel Round", "Offer-Made", "Rejected"].filter(
-      (s) => s !== currentStage,
-    );
+  // Stage moves: StageMenu offers every stage, "Candidates" included, so a
+  // candidate can be moved back (a retake, or a mistaken promotion).
 
   // ── Scheduled (in-flight) count for header meta ──────────────────────────
   const scheduledCount = useMemo(
@@ -1059,7 +1116,7 @@ export default function CandidatesView({ jobId }: { jobId: string }) {
 
                 {/* Extra columns shown only on Candidates (all) tab */}
                 {isCandidatesTab && <TableHead className="px-3 text-xs font-medium text-gray-600">AI-CHEATING SCORE</TableHead>}
-                {isCandidatesTab && <TableHead className="px-3 text-xs font-medium text-gray-600">PROMOTE</TableHead>}
+                {isCandidatesTab && <TableHead className="px-3 text-xs font-medium text-gray-600">STAGE</TableHead>}
                 {isCandidatesTab && <TableHead className="px-3 text-xs font-medium text-gray-600">INTERVIEW DATE</TableHead>}
 
                 <TableHead className="px-3 text-xs font-medium text-gray-600">CANDIDATE ID</TableHead>
@@ -1132,8 +1189,6 @@ export default function CandidatesView({ jobId }: { jobId: string }) {
                   const scheduleLabel = isScheduled
                     ? formatSchedule(c.interview_date, c.interview_timezone)
                     : null;
-                  // Promote options exclude the candidate's current stage
-                  const promoteOptions = getPromoteOptions(c.candidate_stage);
                   const shareLink = candidateInterviewLink(c, interviewUrl);
 
                   return (
@@ -1161,29 +1216,10 @@ export default function CandidatesView({ jobId }: { jobId: string }) {
                         </TableCell>
                       )}
 
-                      {/* Promote — Candidates tab only */}
+                      {/* Stage — Candidates tab only */}
                       {isCandidatesTab && (
                         <TableCell className="px-3">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="outline" size="sm" className="gap-1 h-7 whitespace-nowrap">
-                                Promote <ChevronDown className="w-3 h-3" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent>
-                              <DropdownMenuItem disabled className="text-xs text-gray-400">
-                                -- Move To --
-                              </DropdownMenuItem>
-                              {promoteOptions.map((stage) => (
-                                <DropdownMenuItem
-                                  key={stage}
-                                  onClick={() => handlePromote(c.id, stage)}
-                                >
-                                  {stage}
-                                </DropdownMenuItem>
-                              ))}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                          <StageMenu stage={c.candidate_stage} name={c.name} onMove={(stage) => handlePromote(c.id, stage)} />
                         </TableCell>
                       )}
 
@@ -1570,7 +1606,6 @@ export default function CandidatesView({ jobId }: { jobId: string }) {
                     recomputing={recomputingIds.has(c.id)}
                     showFitPercentage={canSeeFitPercent}
                     onPromote={(stage) => handlePromote(c.id, stage)}
-                    promoteOptions={getPromoteOptions(c.candidate_stage)}
                     onUploadResume={() => triggerResumeUpload(c.id)}
                     uploadingResume={uploadingResumeIds.has(c.id)}
                   />
@@ -1851,7 +1886,6 @@ interface CandidateGridCardProps {
   recomputing?: boolean;
   showFitPercentage?: boolean;
   onPromote: (stage: string) => void;
-  promoteOptions: string[];
   onUploadResume?: () => void;
   uploadingResume?: boolean;
 }
@@ -1915,7 +1949,6 @@ function CandidateGridCard({
   recomputing,
   showFitPercentage,
   onPromote,
-  promoteOptions,
   onUploadResume,
   uploadingResume,
 }: CandidateGridCardProps) {
@@ -2107,18 +2140,6 @@ function CandidateGridCard({
                   <Link className="mr-2 h-4 w-4" /> Copy Candidate Link
                 </DropdownMenuItem>
               )}
-              {promoteOptions.length > 0 && (
-                <>
-                  <DropdownMenuItem disabled className="text-xs text-gray-400">
-                    — Move to —
-                  </DropdownMenuItem>
-                  {promoteOptions.map((stage) => (
-                    <DropdownMenuItem key={stage} onClick={() => onPromote(stage)}>
-                      <ChevronRight className="mr-2 h-4 w-4" /> {stage}
-                    </DropdownMenuItem>
-                  ))}
-                </>
-              )}
               {isScheduled && (
                 <DropdownMenuItem onClick={onCancelSchedule}>
                   <X className="mr-2 h-4 w-4" /> Cancel Interview
@@ -2129,6 +2150,12 @@ function CandidateGridCard({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+        </div>
+
+        {/* Stage, phase by phase */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Stage</span>
+          <StageMenu stage={c.candidate_stage} name={c.name} onMove={onPromote} />
         </div>
 
         {/* Fit score inset card — hover shows detailed tooltip */}
