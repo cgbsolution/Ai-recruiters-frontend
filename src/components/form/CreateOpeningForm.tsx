@@ -47,6 +47,7 @@ import {
   ListChecks,
   SlidersHorizontal,
   Building2,
+  Handshake,
   MapPin,
   Briefcase,
   TrendingUp,
@@ -72,6 +73,7 @@ import {
 } from "lucide-react";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import ClientPicker, { type ClientOption } from "@/components/form/ClientPicker";
 
 // --- Config
 import { api, apiPost, apiUpload, ApiError } from "@/lib/api";
@@ -111,6 +113,8 @@ export default function CreateOpeningForm({ jobId }: CreateOpeningFormProps) {
 
   // ---------- STEP 1 (Basic Info) ----------
   const [title, setTitle] = useState<string>("");
+  const [client, setClient] = useState<ClientOption | null>(null);
+  const [clientLocked, setClientLocked] = useState(false);
   const [department, setDepartment] = useState<string>("");
   const [location, setLocation] = useState<string>("");
   const [jobType, setJobType] = useState<string>("Full-time");
@@ -640,6 +644,8 @@ export default function CreateOpeningForm({ jobId }: CreateOpeningFormProps) {
           const jobData = await api<any>(`/jobs/${jobId}`);
 
           setTitle(jobData.title || "");
+          setClient(jobData.client_id ? { id: jobData.client_id, name: jobData.client_name || "" } : null);
+          setClientLocked(Boolean(jobData.client_locked));
           setDepartment(jobData.department || "");
           setLocation(jobData.location || "");
           setJobType(jobData.job_type || "Full-time");
@@ -851,6 +857,7 @@ export default function CreateOpeningForm({ jobId }: CreateOpeningFormProps) {
 
     const payload = {
       title: title,
+      client_id: client?.id ?? null,
       department: department,
       location: location,
       job_type: jobType,
@@ -1106,6 +1113,20 @@ export default function CreateOpeningForm({ jobId }: CreateOpeningFormProps) {
               className="mt-2"
               required
             />
+          </div>
+
+          {/* Client: links the job to the client in the Control Center */}
+          <div className="mt-6">
+            <Label htmlFor="opening-client" className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+              <Handshake className="h-3.5 w-3.5 text-indigo-400" />
+              Client
+            </Label>
+            <ClientPicker id="opening-client" value={client} onChange={setClient} locked={clientLocked} />
+            <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+              {clientLocked
+                ? "Only admins and people who can allocate positions can change the client."
+                : "The client this opening is for. Optional."}
+            </p>
           </div>
 
           {/* Role Details divider */}
