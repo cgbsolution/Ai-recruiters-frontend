@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { BarChart3, Building2, CalendarRange, Gauge, KanbanSquare, LayoutGrid, Settings2 } from "lucide-react";
+import { BarChart3, Building2, CalendarRange, Gauge, Inbox, KanbanSquare, LayoutGrid, Settings2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,6 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { type Switches, errorMessage, opsGet, setOpsOrg } from "@/lib/ops";
 import Dashboard from "./Dashboard";
+import IntakeTab from "./IntakeTab";
 import OutputTab from "./OutputTab";
 import SetupTab from "./SetupTab";
 import WeekPlan from "./WeekPlan";
@@ -74,6 +75,7 @@ export default function ControlCenter() {
   };
 
   const isAdmin = !!switches?.me.is_admin;
+  const canReviewMail = !!switches?.me.can_allocate;
   const boardOn = !!switches?.flags.ops_board;
   const openPosition = (ref: string) => {
     setOpenRequest((r) => ({ ref, n: (r?.n ?? 0) + 1 }));
@@ -147,6 +149,11 @@ export default function ControlCenter() {
               <TabsTrigger value="output" className="flex-none gap-2 px-3" disabled={!boardOn}>
                 <BarChart3 className="size-4" /> Output
               </TabsTrigger>
+              {canReviewMail && (
+                <TabsTrigger value="intake" className="flex-none gap-2 px-3" disabled={!boardOn}>
+                  <Inbox className="size-4" /> Email intake
+                </TabsTrigger>
+              )}
               {isAdmin && (
                 <TabsTrigger value="setup" className="flex-none gap-2 px-3">
                   <Settings2 className="size-4" /> Setup
@@ -162,6 +169,11 @@ export default function ControlCenter() {
           </TabsContent>
           <TabsContent value="plan">{boardOn ? <WeekPlan key={orgId ?? "own"} onOpenPosition={openPosition} /> : off}</TabsContent>
           <TabsContent value="output">{boardOn ? <OutputTab key={orgId ?? "own"} onOpenPosition={openPosition} /> : off}</TabsContent>
+          {canReviewMail && (
+            <TabsContent value="intake">
+              {boardOn ? <IntakeTab key={orgId ?? "own"} isAdmin={isAdmin} onOpenPosition={openPosition} /> : off}
+            </TabsContent>
+          )}
           {isAdmin && (
             <TabsContent value="setup">
               <SetupTab key={orgId ?? "own"} switches={switches} onSwitches={setSwitches} />

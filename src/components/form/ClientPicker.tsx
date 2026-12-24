@@ -50,7 +50,8 @@ export default function ClientPicker({ id, value, onChange, locked = false }: Cl
 
   return (
     <div className="relative mt-2">
-      <Popover open={open} onOpenChange={setOpen}>
+      {/* modal: otherwise a dialog behind it swallows the mouse wheel. */}
+      <Popover open={open} onOpenChange={setOpen} modal>
         <PopoverTrigger asChild>
           <button
             id={id}

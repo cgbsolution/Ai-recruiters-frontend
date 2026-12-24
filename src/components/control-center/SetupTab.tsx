@@ -26,6 +26,7 @@ import {
   opsPost,
   opsPut,
 } from "@/lib/ops";
+import MailboxPanel from "./MailboxPanel";
 
 export default function SetupTab({ switches, onSwitches }: { switches: Switches; onSwitches: (s: Switches) => void }) {
   const [busy, setBusy] = useState(false);
@@ -66,6 +67,7 @@ export default function SetupTab({ switches, onSwitches }: { switches: Switches;
         </CardContent>
       </Card>
       <ClientsPanel />
+      <MailboxPanel switches={switches} onSwitches={onSwitches} />
       <TeamPanel />
       <BackfillPanel />
     </div>

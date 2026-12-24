@@ -34,6 +34,7 @@ export const opsGet = <T,>(path: string) => send<T>("GET", path);
 export const opsPost = <T,>(path: string, body: unknown) => send<T>("POST", path, body);
 export const opsPut = <T,>(path: string, body: unknown) => send<T>("PUT", path, body);
 export const opsPatch = <T,>(path: string, body: unknown) => send<T>("PATCH", path, body);
+export const opsDelete = (path: string) => send<void>("DELETE", path);
 
 // ── Errors ──────────────────────────────────────────────────────────────────
 
