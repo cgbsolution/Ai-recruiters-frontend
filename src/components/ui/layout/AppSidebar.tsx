@@ -65,7 +65,7 @@ const AppSidebar: React.FC = () => {
         { icon: Users, name: "Candidates", path: "/candidates", tourKey: "nav-candidates" },
         { icon: CalendarDays, name: "Calendar", path: "/calendar", tourKey: "nav-calendar" },
         { icon: ListChecks, name: "Question Bank", path: "/question-bank", tourKey: "nav-question-bank" },
-        { icon: Database, name: "Resume Database", path: "/resume-database", roles: ["super_admin", "admin"], tourKey: "nav-resume-database" },
+        { icon: Database, name: "Resume Database", path: "/resume-database", roles: ["super_admin", "admin", "recruiter"], tourKey: "nav-resume-database" },
         { icon: Bot, name: "Talent Agent", path: "/talent", roles: ["super_admin", "admin", "recruiter"], tourKey: "nav-talent-agent" },
         { icon: Building2, name: "Organizations", path: "/organizations", roles: ["super_admin"], tourKey: "nav-organizations" },
         { icon: Link2, name: "AskMiraa Connection", path: "/askmira-connection", roles: ["super_admin", "admin"] },

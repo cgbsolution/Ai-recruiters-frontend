@@ -410,7 +410,7 @@ export default function ResumeDatabaseView() {
                 {stats.failed > 0 && (
                   <>
                     {" · "}
-                    {hasWriteAccess ? (
+                    {canEdit && hasWriteAccess ? (
                       <>
                         <span className="font-medium text-amber-700 dark:text-amber-300">{stats.failed.toLocaleString()} failed</span>
                         {" — "}
@@ -438,7 +438,7 @@ export default function ResumeDatabaseView() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {stats && stats.total > 0 && hasWriteAccess && (
+          {stats && stats.total > 0 && canEdit && hasWriteAccess && (
             <button
               type="button"
               onClick={() => setShowClearAll(true)}
@@ -447,16 +447,18 @@ export default function ResumeDatabaseView() {
               <Trash className="h-4 w-4" /> Clear all
             </button>
           )}
-          <button
-            type="button"
-            onClick={guardWrite(() => setShowUpload(true))}
-            className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white shadow-sm",
-              hasWriteAccess ? "bg-violet-600 hover:bg-violet-700" : "bg-gray-400",
-            )}
-          >
-            <Upload className="h-4 w-4" /> Upload resumes
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={guardWrite(() => setShowUpload(true))}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white shadow-sm",
+                hasWriteAccess ? "bg-violet-600 hover:bg-violet-700" : "bg-gray-400",
+              )}
+            >
+              <Upload className="h-4 w-4" /> Upload resumes
+            </button>
+          )}
         </div>
       </div>
 
@@ -520,14 +522,18 @@ export default function ResumeDatabaseView() {
             <Database className="h-6 w-6" />
           </span>
           <p className="text-base font-semibold text-gray-800 dark:text-white">Your resume database is empty</p>
-          <p className="text-sm text-gray-500">Upload resumes to start searching.</p>
-          <button
-            type="button"
-            onClick={guardWrite(() => setShowUpload(true))}
-            className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-700"
-          >
-            <Upload className="h-4 w-4" /> Upload resumes
-          </button>
+          <p className="text-sm text-gray-500">
+            {canEdit ? "Upload resumes to start searching." : "Ask an admin to upload resumes."}
+          </p>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={guardWrite(() => setShowUpload(true))}
+              className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-700"
+            >
+              <Upload className="h-4 w-4" /> Upload resumes
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[290px_minmax(0,1fr)]">

@@ -175,7 +175,7 @@ const ALL_STEPS: TourStep[] = [
     description:
       "A central pool of every resume ever uploaded. Run semantic search like \"5 yrs React + GraphQL in Bangalore\" — the AI finds matches even if exact keywords differ.",
     placement: "right",
-    roles: ["super_admin", "admin"],
+    roles: ["super_admin", "admin", "recruiter"],
     preview: h(ResumeDbPreview),
   },
   {
@@ -185,7 +185,7 @@ const ALL_STEPS: TourStep[] = [
       "Upload bulk resumes once and reuse them across openings forever. Combine filters with natural-language queries for laser-targeted shortlists.",
     placement: "right",
     route: "/resume-database",
-    roles: ["super_admin", "admin"],
+    roles: ["super_admin", "admin", "recruiter"],
     preview: h(ResumeDbPreview),
   },
 

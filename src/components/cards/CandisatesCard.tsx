@@ -573,8 +573,9 @@ const CandidateCards = () => {
 
   useEffect(() => {
     void reloadCandidates();
-    api<{ allowed: boolean }>("/resume-database/permissions")
-      .then((r) => setPoolAllowed(!!r.allowed))
+    // can_view, not allowed: recruiters may browse it, only admins may change it.
+    api<{ allowed: boolean; can_view?: boolean }>("/resume-database/permissions")
+      .then((r) => setPoolAllowed(r.can_view ?? r.allowed))
       .catch(() => setPoolAllowed(false));
   }, [reloadCandidates]);
 
